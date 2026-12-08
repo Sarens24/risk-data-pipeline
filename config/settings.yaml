@@ -1,0 +1,5 @@
+base_currency: USD
+thresholds:
+  large_move_pct: 0.15
+  stale_days: 3
+  recon_tolerance_shares: 0.01

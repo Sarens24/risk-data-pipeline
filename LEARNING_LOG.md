@@ -291,9 +291,9 @@ Safer: you can't know which copy is right, or whether the quantity should actual
 
 | Seed | Planted | Caught | Missed | Cascades | Unexpected (and why) |
 | --- | --- | --- | --- | --- | --- |
-| 7 | 7 | | | | |
-| 11 (with stale) | 8 | | | | |
-| 23 | 7 | | | | |
+| 7 | 7 | 0 | 0 | 3 | 0 |
+| 11 (with stale) | 8 | 0 | 0 | 3 | 0 |
+| 23 | 7 | 0 | 0 | 3 | 0 |
 
 ### My notes
 

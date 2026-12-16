@@ -1,5 +1,36 @@
+# ------------------------------------------------------------
+# Pipeline settings. No passwords or secrets here (those go in .env).
+# ------------------------------------------------------------
+
 base_currency: USD
+
+# What each portfolio holds (tickers must exist in security_master)
+portfolios:
+  GROWTH: [AAPL, MSFT, NVDA, AMZN, SPY, CAT]
+  INCOME: [AGG, TLT, LQD, HYG, KO, PG, JNJ, JPM]
+  GLOBAL: [EFA, SAP.DE, ASML.AS, AZN.L, GLD, XOM, UNH, BAC]
+
+# The custodian identifies portfolios by its own account IDs
+custodian_accounts:
+  CUST-1001: GROWTH
+  CUST-1002: INCOME
+  CUST-1003: GLOBAL
+
+# Position generator settings
+generator:
+  base_seed: 42                # makes base quantities identical on every run
+  min_quantity: 100
+  max_quantity: 5000
+  max_daily_change_pct: 0.05   # each day, quantities move by up to ±5%
+
+# Where generated files are written (both folders are inside data/, which Git ignores)
+paths:
+  positions_dir: data/positions
+  answer_keys_dir: data/answer_keys
+
 thresholds:
-  large_move_pct: 0.15
+  large_move_pct: 0.15      # version 1 of check 8
+  large_move_sigma: 4       # version 2 of check 8
+  history_days: 60          # trading days used to measure normal volatility
   stale_days: 3
   recon_tolerance_shares: 0.01

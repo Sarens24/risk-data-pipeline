@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data quality report: {{ as_of_date }}</title>
+<style>
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #1f2328;
+    max-width: 920px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+    line-height: 1.45;
+  }
+  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; border-bottom: 1px solid #d0d7de; padding-bottom: .25rem; }
+  .subtitle { color: #59636e; margin-top: 0; }
+
+  /* Status colour appears in the headline only, so it stands out */
+  .status { padding: 1rem 1.25rem; border-radius: 6px; font-weight: 600; font-size: 1.05rem; }
+  .red    { background: #fbebeb; border-left: 6px solid #c62828; }
+  .amber  { background: #f9eeda; border-left: 6px solid #b26a00; }
+  .green  { background: #e5f4e4; border-left: 6px solid #2e7d32; }
+
+  .cards { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .card  { flex: 1 1 200px; border: 1px solid #d0d7de; border-radius: 6px; padding: .75rem 1rem; }
+  .card .label { color: #59636e; font-size: .85rem; }
+  .card .value { font-size: 1.6rem; font-weight: 600; }
+  .card .sub   { color: #59636e; font-size: .85rem; }
+
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  th { color: #59636e; font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .error   { font-weight: 600; }
+  .empty   { color: #59636e; font-style: italic; }
+  .detail  { color: #59636e; font-size: .85rem; }
+  .changed { font-weight: 600; }
+  footer   { margin-top: 2.5rem; color: #59636e; font-size: .8rem; border-top: 1px solid #d0d7de; padding-top: .5rem; }
+</style>
+</head>
+<body>
+
+<h1>Data quality report</h1>
+<p class="subtitle">Business date {{ as_of_date }}</p>
+
+<p class="status {{ status }}">{{ headline }}</p>
+
+{# ------------------------------------------------------------------ #}
+<h2>Coverage</h2>
+{% if coverage and coverage.oms_positions %}
+<div class="cards">
+  <div class="card">
+    <div class="label">Positions promoted</div>
+    <div class="value">{{ coverage.promoted_pct | num }}%</div>
+    <div class="sub">{{ coverage.promoted }} of {{ coverage.oms_positions }} OMS positions</div>
+  </div>
+  <div class="card">
+    <div class="label">Holdings priced</div>
+    <div class="value">{{ coverage.priced_pct | num }}%</div>
+    <div class="sub">{{ coverage.priced }} of {{ coverage.held_securities }} held securities</div>
+  </div>
+  <div class="card">
+    <div class="label">Positions reconciled</div>
+    <div class="value">{{ coverage.reconciled_pct | num }}%</div>
+    <div class="sub">{{ coverage.reconciled }} of {{ coverage.oms_positions }} agree with the custodian</div>
+  </div>
+</div>
+{% else %}
+<p class="empty">No positions loaded for this date.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+<h2>Affected portfolios</h2>
+{% if portfolios %}
+<table>
+  <tr><th>Portfolio</th><th class="num">Errors</th><th class="num">Warnings</th><th>Issues</th></tr>
+  {% for p in portfolios %}
+  <tr>
+    <td class="{{ 'error' if p.errors else '' }}">{{ p.portfolio }}</td>
+    <td class="num">{{ p.errors }}</td>
+    <td class="num">{{ p.warnings }}</td>
+    <td>{{ p.issue_ids | join(', ') }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty">No portfolio is affected by an active issue today.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+<h2>Exceptions by dimension, compared with the previous business date</h2>
+<table>
+  <tr>
+    <th>Dimension</th>
+    <th class="num">Errors today</th><th class="num">Warnings today</th>
+    <th class="num">Errors prior</th><th class="num">Warnings prior</th>
+  </tr>
+  {% for c in counts %}
+  <tr>
+    <td>{{ c.dimension | capitalize }}</td>
+    <td class="num {{ 'changed' if c.errors_today != c.errors_prior else '' }}">{{ c.errors_today }}</td>
+    <td class="num {{ 'changed' if c.warnings_today != c.warnings_prior else '' }}">{{ c.warnings_today }}</td>
+    <td class="num">{{ c.errors_prior }}</td>
+    <td class="num">{{ c.warnings_prior }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{# ------------------------------------------------------------------ #}
+<h2>New today ({{ new_issues | length }})</h2>
+{% if new_issues %}
+<table>
+  <tr><th>Issue</th><th>Check</th><th>Record</th><th>Severity</th><th>Evidence</th></tr>
+  {% for i in new_issues %}
+  <tr>
+    <td>{{ i.issue_id }}</td>
+    <td>{{ i.check_name }}</td>
+    <td>{{ i.entity_key }}</td>
+    <td class="{{ 'error' if i.severity == 'error' else '' }}">{{ i.severity }}</td>
+    <td class="detail">
+      {% for key, value in (i.detail or {}).items() %}
+        {{ key | replace('_', ' ') }}: {{ value | num }}{% if not loop.last %}<br>{% endif %}
+      {% endfor %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty">No new issues today.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+<h2>Aging: open 3 or more days ({{ aging | length }})</h2>
+{% if aging %}
+<table>
+  <tr><th>Issue</th><th>Check</th><th>Record</th><th>Severity</th><th>First seen</th><th class="num">Days open</th><th>Owner</th><th>Status</th></tr>
+  {% for i in aging %}
+  <tr>
+    <td>{{ i.issue_id }}</td>
+    <td>{{ i.check_name }}</td>
+    <td>{{ i.entity_key }}</td>
+    <td class="{{ 'error' if i.severity == 'error' else '' }}">{{ i.severity }}</td>
+    <td>{{ i.first_seen }}</td>
+    <td class="num">{{ i.days_open }}</td>
+    <td>{{ i.owner }}</td>
+    <td>{{ i.status }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty">No issues have been open for 3 or more days.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+<h2>Cleared today, awaiting confirmation ({{ cleared | length }})</h2>
+{% if cleared %}
+<p class="detail">These issues were not flagged in today's run. Confirm each one and mark it resolved or accepted.</p>
+<table>
+  <tr><th>Issue</th><th>Check</th><th>Record</th><th>Severity</th><th>First seen</th><th>Last seen</th><th>Owner</th></tr>
+  {% for i in cleared %}
+  <tr>
+    <td>{{ i.issue_id }}</td>
+    <td>{{ i.check_name }}</td>
+    <td>{{ i.entity_key }}</td>
+    <td>{{ i.severity }}</td>
+    <td>{{ i.first_seen }}</td>
+    <td>{{ i.last_seen }}</td>
+    <td>{{ i.owner }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty">Nothing is waiting for confirmation.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+<footer>
+  {% if run %}
+  Run {{ run.run_id }} &middot; status {{ run.status }} &middot;
+  started {{ run.started_at | time }} &middot; finished {{ run.finished_at | time }}
+  {% else %}
+  No pipeline run recorded for this date.
+  {% endif %}
+</footer>
+
+</body>
+</html>

@@ -1,12 +1,3 @@
-<!--
-BEFORE PUBLISHING, three things are left (everything else is filled from real results):
-1. After the two weeks of 7 a.m. scheduled runs, update "It runs on its own" with the totals:
-   SELECT status, COUNT(*) FROM dq_runs GROUP BY status;
-2. Save a screenshot of that query's output as docs/images/dq_runs.png.
-3. Re-run compare_answer_key for seeds 7, 11 and 23 and confirm the planted-error table matches.
-Then delete this comment.
--->
-
 # Risk Data Pipeline with Automated Quality Controls
 
 An automated daily pipeline that loads market prices, FX rates and portfolio positions, proves the data is complete, consistent and current with eight data-quality controls, and tells a risk manager each morning which portfolios' risk numbers can be trusted.

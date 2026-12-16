@@ -1,7 +1,10 @@
 <!--
-BEFORE PUBLISHING: replace every [placeholder] with your own result, add the
-screenshots to docs/images/, then delete this comment. Placeholders to search for:
-[N], [your-username] and [Add.
+BEFORE PUBLISHING, three things are left (everything else is filled from real results):
+1. After the two weeks of 7 a.m. scheduled runs, update "It runs on its own" with the totals:
+   SELECT status, COUNT(*) FROM dq_runs GROUP BY status;
+2. Save a screenshot of that query's output as docs/images/dq_runs.png.
+3. Re-run compare_answer_key for seeds 7, 11 and 23 and confirm the planted-error table matches.
+Then delete this comment.
 -->
 
 # Risk Data Pipeline with Automated Quality Controls
@@ -80,15 +83,27 @@ tests/test_pipeline.py     5 tests   a failed step gives a failed run and a red 
 
 ### It runs on its own
 
-Scheduled every weekday at 7:00 a.m., processing the previous NYSE trading day. It ran for [N] trading days, with [N] successful runs and [N] failures, each failure caught and reported.
+Scheduled through Windows Task Scheduler for every weekday at 7:00 a.m., processing the previous NYSE trading day. Runs through the scheduler's batch file so far:
 
-![Two weeks of scheduled runs](docs/images/dq_runs.png)
+| Business date | Run | Result | Report |
+| --- | --- | --- | --- |
+| 2026-12-14 | 28 | Success | Green: all checks passed |
+| 2026-12-15 | 29 | **Failed** at "load positions": no position files had arrived | Red, naming the failed step and the missing file |
+| 2026-12-15 | 30 | Success (re-run once the files existed) | Green: all checks passed |
+
+The failed run is the design working: a missing input produced a failed run record, a red report that named the cause, and a non-zero exit code, never a normal-looking report built on missing data. A re-run for the same date replaced it cleanly.
+
+![Scheduled runs](docs/images/dq_runs.png)
 
 ## A sample daily report
 
 ![A red day](docs/images/report_red.png)
 
-On this day the report says GLOBAL, GROWTH and INCOME all have errors, so a risk manager would hold their risk numbers. The affected-portfolio table and the evidence for each new issue (for example, both quantities for a reconciliation mismatch) tell the operations team exactly where to start.
+Day 4 of a five-day test scenario (business date 2026-12-11), with planted position errors on top of a price feed frozen since 2026-12-08. In one line, the headline tells a risk manager to hold the risk numbers for all three portfolios. Below it:
+
+- **Coverage:** only 18 of 22 positions could be promoted to the clean tables, and 18 of 22 agree with the custodian.
+- **Evidence for every new issue:** for example, JNJ in INCOME shows 359 shares in the OMS against 784 at the custodian, and the ticker typo PSY appears three ways (unmapped, only in the OMS, and the real SPY only at the custodian).
+- **Aging:** the frozen GLD price has been open for 3 days with no owner, which is exactly what this section exists to surface.
 
 ## Design decisions
 
@@ -108,7 +123,7 @@ These came up while building and running the pipeline, not from planted errors:
 - **Prices quoted in pence.** London listings are quoted in pence, not pounds; converting them as pounds would overstate exposure 100×. The securities master carries a `price_scale` (0.01 for AZN.L).
 - **A Saturday business date.** Running checks for a weekend date would flag every security as missing a price. The pipeline now uses the NYSE trading calendar to skip non-trading days.
 - **A frozen feed that resumed.** After a price was held unchanged for four days, its catch-up jump was flagged as a large move: a cascade from the stale feed, not a new problem.
-- [Add any real issues from your scheduled runs, such as a genuine large move and what caused it.]
+- **Position files that never arrived (2026-12-15).** The first run for that date found no OMS or custodian file. The pipeline recorded a failed run, published a red report naming the missing file, and exited with an error code; once the files existed, a re-run for the same date replaced the failure cleanly.
 
 ## Limitations and next steps
 
@@ -128,7 +143,7 @@ Python 3.11+, PostgreSQL 16+ and Git.
 ### Setup
 
 ```powershell
-git clone https://github.com/[your-username]/risk-data-pipeline.git
+git clone https://github.com/Sarens24/risk-data-pipeline.git
 cd risk-data-pipeline
 python -m venv .venv
 .venv\Scripts\Activate.ps1            # macOS: source .venv/bin/activate
